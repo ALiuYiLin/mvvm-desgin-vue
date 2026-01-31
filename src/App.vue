@@ -5,34 +5,43 @@ import jQuery from 'jquery';
 const isShowViteLink = ref(false)
 const title = ref('Vite + Vue')
 const viteLink = ref('https://vite.dev')
-const showHideList = [
-  {
-    selector: 'vite-link',
-    isShow: isShowViteLink
-  }
-]
 
-const textBindList = [
-  {
-    selector: 'title',
-    text: title
-  }
-]
 
-type AttributeBindItem<T> = {
+
+type StateBindItem<T> = {
   selector: string,
-  attribute: string,
   state: Ref<T>,
-  handler?: (el: JQuery<HTMLElement>,row: AttributeBindItem<T>) => void
+  className?: string,
+  attribute?: string,
+  handler?: (el: JQuery<HTMLElement>,row: StateBindItem<T>) => void
 }
 
-const attrBindRow = <T>(item: AttributeBindItem<T>) => item
 
-const hrefHandler = (el: JQuery<HTMLElement>, row: AttributeBindItem<string>) => {
-  el.attr(row.attribute, row.state.value)
+const stateBindRow = <T>(item: StateBindItem<T>) => item
+
+
+const showHideHandler = (el: JQuery<HTMLElement>, row: StateBindItem<boolean>) => {
+  if (row.state.value) {
+    el.show()
+  } else {
+    el.hide()
+  }
 }
 
-const disabledHandler = (el: JQuery<HTMLElement>, row: AttributeBindItem<boolean>) => {
+const textHandler = (el: JQuery<HTMLElement>, row: StateBindItem<string>) => {
+  el.text(row.state.value)
+}
+
+const hrefHandler = (el: JQuery<HTMLElement>, row: StateBindItem<string>) => {
+  if (row.attribute) {
+    el.attr(row.attribute, row.state.value)
+  }
+}
+
+const disabledHandler = (el: JQuery<HTMLElement>, row: StateBindItem<boolean>) => {
+  if (!row.attribute) {
+    return
+  }
   if (row.state.value) {
     el.attr(row.attribute, row.attribute)
   } else {
@@ -40,18 +49,117 @@ const disabledHandler = (el: JQuery<HTMLElement>, row: AttributeBindItem<boolean
   }
 }
 
-const attributeBindList = [
-  attrBindRow({
+const classNameHandler = (el: JQuery<HTMLElement>, row: StateBindItem<boolean>) => {
+  if(row.state.value){
+    el.addClass(row.className || '')
+  }
+  else{
+    el.removeClass(row.className)
+  }
+}
+
+const composeHandlers = <T>(...handlers: ((el: JQuery<HTMLElement>, row: StateBindItem<T>) => void)[]) => {
+  return (el: JQuery<HTMLElement>, row: StateBindItem<T>) => {
+    handlers.forEach(h => h(el, row))
+  }
+}
+
+
+// type bindItem<T> = {
+//   state: Ref<T>,
+//   selectors: string[],
+//   className?: string,
+//   attribute?: string,
+//   handler?: (els: JQuery<HTMLElement>[],row: bindItem<T>) => void
+// }
+
+
+// type NewStateBindItem<T> = {
+//   state: Ref<T>,
+//   bind: {
+//         selectors: string[],
+//         className?: string,
+//         attribute?: string,
+//         handler?: (els: JQuery<HTMLElement>[],row: bindItem<T>) => void
+//       }[]
+// }
+
+
+
+
+
+// const newStateBindRow = <T>(item: NewStateBindItem<T>) => item
+
+// const newHrefHandler = (els: JQuery<HTMLElement>[], row: bindItem<string>) => {
+//   els.forEach(el => {
+//     if (row.attribute) {
+//       el.attr(row.attribute, row.state.value)
+//     }
+//   })
+// }
+
+
+// const newBindList = [
+//   newStateBindRow({
+//     state: isShowViteLink,
+//     bind: [
+//       {
+//         selectors: ['vite-link','vue-link'],
+//         attribute: 'href',
+//         handler: newHrefHandler
+//       }
+//     ]
+//   }),
+// ]
+
+
+// /**
+//  * 状态绑定列表
+//  * 
+//  * 
+//  * {
+//  *  state: Ref<T>状态值
+//  *  bind:[
+//  *  {
+//  *    selector: ['vite-link','vue-link'],
+//  *    attribute: 'href',
+//  *    handler: hrefHandler
+//  *  },
+//  *  {
+//  *    selector: 'disable-btn',
+//  *    attribute: 'disabled',
+//  *    className: 'gray',
+//  *    handler: composeHandlers(disabledHandler, classNameHandler)
+//  *   }
+//  * ] 
+//  * }
+//  * 
+//  * 
+//  * 
+//  */
+const stateBindList = [
+  stateBindRow({
+    selector: 'vite-link',
+    state: isShowViteLink,
+    handler: showHideHandler
+  }),
+  stateBindRow({
+    selector: 'title',
+    state: title,
+    handler: textHandler
+  }),
+  stateBindRow({
     selector: 'vue-link',
     attribute: 'href',
     state: viteLink,
     handler: hrefHandler
   }),
-  attrBindRow({
+  stateBindRow({
     selector: 'disable-btn',
     attribute: 'disabled',
+    className: 'gray',
     state: isShowViteLink,
-    handler: disabledHandler
+    handler: composeHandlers(disabledHandler, classNameHandler)
   })
 ]
 
@@ -61,28 +169,13 @@ const eventBindList = [
     selector: 'switch-btn',
     event: 'click',
     handler: (event: Event) => {
-      console.log('event: ', event);
       isShowViteLink.value = !isShowViteLink.value
     }
   }
 ]
 
 onMounted(() => {
-  showHideList.forEach(item => {
-    watch(item.isShow, (newValue) => {
-      if (newValue) {
-        jQuery(`.${item.selector}`).show()
-      } else {
-        jQuery(`.${item.selector}`).hide()
-      }
-    }, { immediate: true })
-  })
-  textBindList.forEach(item => {
-    watch(item.text, (newValue) => {
-      jQuery(`.${item.selector}`).text(newValue)
-    }, { immediate: true })
-  })
-  attributeBindList.forEach(item => {
+  stateBindList.forEach(item=>{
     watch(item.state, () => {
       if (item.handler) {
         item.handler(jQuery(`.${item.selector}`),item as any)
@@ -107,6 +200,7 @@ onMounted(() => {
     <p class="title">标题</p>
     <button class="switch-btn">switch</button>
     <button class="disable-btn">disable</button>
+    <input type="text" v-model="title" />
   </div>
   <HelloWorld msg="Vite + Vue" />
 </template>
